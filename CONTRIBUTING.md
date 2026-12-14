@@ -47,10 +47,12 @@ python3.12 -m venv .venv
 
 On Windows use `py -3.12` and `.venv\Scripts\python.exe`.
 
-There is no automated test suite yet, and an offline one (fake NSM responses,
-no network) would be a very welcome contribution. Until then, say in your
-pull request exactly how you checked the change, against a tenant whose key
-has the ReadOnly role.
+Offline tests (no network, no tenant) live in `tests/`:
+`.venv/bin/python -m pip install -r requirements-dev.txt` then
+`.venv/bin/python -m pytest -q`. So far they cover the compact tool profile;
+tests with fake NSM responses for the tools themselves are very welcome. For
+any change to a tool, also say in your pull request exactly how you checked it,
+against a tenant whose key has the ReadOnly role.
 
 ## Pull requests
 

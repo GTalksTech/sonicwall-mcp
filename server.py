@@ -5531,6 +5531,21 @@ if os.environ.get("MCP_DEBUG_TOOLS") == "1":
     register_debug_tools()
 
 
+# ------------------------------------------------------------ tool profile
+
+# "full" (default): every read tool above. "compact": the same reads behind
+# five grouped tools plus sonicwall_help, for small context budgets. See compact.py.
+TOOL_PROFILE = os.environ.get("MCP_TOOL_PROFILE", "full").strip().lower()
+if TOOL_PROFILE == "compact":
+    import sys
+
+    import compact
+
+    compact.apply(mcp, sys.modules[__name__])
+elif TOOL_PROFILE != "full":
+    raise SystemExit(f"MCP_TOOL_PROFILE must be 'full' or 'compact', not {TOOL_PROFILE!r}")
+
+
 # -------------------------------------------------------------------- ASGI app
 
 class _AuthWrapper:
