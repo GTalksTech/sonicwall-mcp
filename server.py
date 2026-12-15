@@ -29,6 +29,7 @@ import ipaddress
 import json
 import os
 import re
+import sys
 import threading
 import urllib.parse
 from concurrent.futures import (ThreadPoolExecutor,
@@ -369,8 +370,20 @@ def _lan_summary(rows: list) -> dict:
 
 # ------------------------------------------------------------ logging + wrapper
 
+# MCP_TRANSPORT=stdio speaks MCP over stdin/stdout, so log lines must go to
+# stderr there or they would corrupt the protocol stream. HTTP keeps stdout.
+TRANSPORT = os.environ.get("MCP_TRANSPORT", "http").strip().lower()
+if TRANSPORT not in ("http", "stdio"):
+    raise SystemExit(f"MCP_TRANSPORT must be 'http' or 'stdio', not {TRANSPORT!r}")
+
+
+def _emit(record: dict) -> None:
+    print(json.dumps(record), flush=True,
+          file=sys.stderr if TRANSPORT == "stdio" else sys.stdout)
+
+
 def _log(tool: str, args_summary: str, t0: float, ok: bool) -> None:
-    print(json.dumps({
+    _emit({
         "ts": datetime.now(timezone.utc).isoformat(),
         "app": APP_NAME,
         "tool": tool,
@@ -378,7 +391,7 @@ def _log(tool: str, args_summary: str, t0: float, ok: bool) -> None:
         "caller_key_label": _caller_label.get(),
         "duration_ms": round((time.perf_counter() - t0) * 1000, 1),
         "ok": ok,
-    }), flush=True)
+    })
 
 
 def fleet_tool(fn):
@@ -1531,9 +1544,9 @@ def run_sweep_once() -> dict:
     with _sweep_lock:
         _sweep["as_of"] = datetime.now(timezone.utc).isoformat()
         _sweep["results"] = results
-    print(json.dumps({"ts": _sweep["as_of"], "app": APP_NAME,
+    _emit({"ts": _sweep["as_of"], "app": APP_NAME,
                       "event": "sweep_complete", "devices": len(results),
-                      "ok": sum(1 for r in results.values() if r["ok"])}), flush=True)
+                      "ok": sum(1 for r in results.values() if r["ok"])})
     return sweep_snapshot()
 
 
@@ -1542,9 +1555,9 @@ def _sweep_loop() -> None:
         try:
             run_sweep_once()
         except Exception as exc:  # noqa: BLE001 — the loop must outlive a bad run
-            print(json.dumps({"ts": datetime.now(timezone.utc).isoformat(),
+            _emit({"ts": datetime.now(timezone.utc).isoformat(),
                               "app": APP_NAME, "event": "sweep_failed",
-                              "detail": f"{type(exc).__name__}: {exc}"}), flush=True)
+                              "detail": f"{type(exc).__name__}: {exc}"})
         time.sleep(SWEEP_INTERVAL_SECONDS)
 
 
@@ -5604,9 +5617,14 @@ def build_app():
 
 
 if __name__ == "__main__":
-    import uvicorn
-
-    port = int(os.environ.get("PORT", "8080"))
     if SWEEP_ENABLED:
         start_sweep_thread()
-    uvicorn.run(build_app(), host="0.0.0.0", port=port)
+    if TRANSPORT == "stdio":
+        # Local single-client mode (for example an agent that launches the
+        # server as a subprocess): no listener, so no inbound key is needed.
+        mcp.run(transport="stdio", show_banner=False)
+    else:
+        import uvicorn
+
+        port = int(os.environ.get("PORT", "8080"))
+        uvicorn.run(build_app(), host="0.0.0.0", port=port)
