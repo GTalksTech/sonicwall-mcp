@@ -120,6 +120,30 @@ agent's answers trustworthy:
 A diagnostic `_debug_slow` tool (for measuring client timeout budgets) is
 registered only when `MCP_DEBUG_TOOLS=1`.
 
+### Compact tool profile
+
+Every MCP client loads each tool's name, description and parameters into the
+model's context before the first question. The 46 tools above cost roughly
+14,000 tokens of it. If you run many servers side by side, or your agent caps
+each server's tool list (NetClaw caps it at 5,000 tokens), set
+`MCP_TOOL_PROFILE=compact`. The same reads are then served as six tools, about
+2,000 tokens in all:
+
+| Tool | Picks one of |
+| --- | --- |
+| `sonicwall_fleet(report, ...)` | the fleet-posture and fleet security-service tools |
+| `sonicwall_site(view, site_or_serial, ...)` | the per-site live reads |
+| `sonicwall_changes(report, ...)` | the change-management tools |
+| `sonicwall_telemetry(report, site_or_serial, ...)` | the telemetry and analytics tools |
+| `sonicwall_hosts(report, ...)` | the sweep-backed host search tools |
+| `sonicwall_help(report)` | full description and parameters of any report |
+
+Each grouped tool calls the same function as the full-profile tool, with only
+the arguments that report takes, so answers, `data_status`, provenance and
+secret handling are identical. An argument a report does not take, an unknown
+report or a missing required argument is an error, never a silent default.
+`full` stays the default.
+
 ## Requirements
 
 - Python 3.12+
@@ -189,6 +213,7 @@ header.
 | `DEFAULT_LAN_SUBNETS` | `192.168.168.0/24` | CIDRs treated as "factory default" by the LAN audit |
 | `STANDARD_LAN_SUBNETS` | `10.0.0.0/8` | CIDRs treated as your addressing standard (containment match) |
 | `MCP_DEBUG_TOOLS` | *(unset)* | `1` registers the `_debug_slow` diagnostic tool |
+| `MCP_TOOL_PROFILE` | `full` | `compact` serves the same reads as six grouped tools (see [Compact tool profile](#compact-tool-profile)) |
 
 Tenant discovery: with `MSW_TENANT_ID`/`NSM_TENANT_SERIAL` unset, the server
 discovers them from the MySonicWall `get-cloud-tenants` API at first use. If

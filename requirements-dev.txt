@@ -1,0 +1,2 @@
+# Test-only dependencies. Install on top of requirements.txt.
+pytest==9.2.0
