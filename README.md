@@ -196,6 +196,19 @@ claude mcp add sonicwall-nsm --transport http http://localhost:8080/mcp \
 Any other MCP client works the same way: streamable HTTP transport, `X-API-Key`
 header.
 
+### Local stdio mode
+
+For a client that launches the server itself as a subprocess (one user, one
+machine), set `MCP_TRANSPORT=stdio`. There is no listener, so no inbound key is
+needed, and log lines go to stderr so they never mix with the MCP stream:
+
+```bash
+claude mcp add sonicwall-nsm -e MCP_TRANSPORT=stdio -e MCP_TOOL_PROFILE=compact \
+  -- python /path/to/sonicwall-mcp/server.py
+```
+
+The default stays `http`. Use it for anything shared or hosted.
+
 ## Configuration (environment variables)
 
 | Variable | Default | Purpose |
@@ -206,7 +219,8 @@ header.
 | `NSM_TENANT_SERIAL` | *(auto-discovered)* | tenantSerial of the NSM service |
 | `MSW_TENANT_NAME` | *(unset)* | Tenant name substring, used to pick a tenant when your account sees several |
 | `NSM_URL` | `https://nsm-uswest.sonicwall.com` | NSM region host |
-| `PORT` | `8080` | Listen port |
+| `MCP_TRANSPORT` | `http` | `http` serves streamable HTTP with inbound auth; `stdio` runs as a local subprocess (logs to stderr) |
+| `PORT` | `8080` | Listen port (`http` only) |
 | `SWEEP_ENABLED` | `1` | Background fleet sweep (powers `find_host`, `lan_subnet_audit`, `fleet_host_summary`) |
 | `SWEEP_INTERVAL_SECONDS` | `1800` | Sweep cycle interval |
 | `SWEEP_CALL_DELAY_SECONDS` | `0.2` | Politeness delay between per-device sweep calls |
